@@ -1,0 +1,45 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Name,    Type, SubType, Offset,   Size,    Flags
+# partitions_muse.csv's layout for a board with 32 MB of quad flash, with the
+# app slots near twice the size (7.75 MB each, not 4 MB): room for a full CJK
+# font at more than one size and for what the Charm build adds later. And a
+# crash dump (256 KB, twice partitions_mosaico.csv's), for a build with
+# CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH: a panic away from a cable is read back
+# at the next one. An owner change erases it, as every data partition not in
+# MUSE_KEEP_PARTITIONS (muse_owner_keys.h).
+# Both app slots end below 16 MB: on quad flash the CPU runs code only from the
+# first 16 MB (past it is ESP-IDF's experimental
+# CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH, not on every chip), while data
+# past 16 MB is read and written as usual (a file system; ESP-IDF's "32-bit
+# Address Support of QSPI Flash Chips"). So nvs, otadata and phy_init stay
+# where partitions_muse.csv has them, the crash dump (written from the panic
+# handler: kept below 16 MB too) and prod_data/prod_bak follow the app slots
+# and end at 16 MB, and apps, files and mg_queue, the same sizes, start at
+# 16 MB. The last 8 MB is unused.
+# A board changes to this table from partitions_muse.csv only by a flash over
+# USB (an update over the air keeps the table a board has), and that erases
+# its pairing, settings and installed apps.
+nvs,       data, nvs,     0x11000,  0xC000,
+otadata,   data, ota,     0x1D000,  0x2000,
+phy_init,  data, phy,     0x1F000,  0x1000,
+ota_0,     app,  ota_0,   0x20000,  0x7C0000,
+ota_1,     app,  ota_1,   0x7E0000, 0x7C0000,
+coredump,  data, coredump, 0xFA0000, 0x40000,
+prod_data, data, 0x40,    0xFE0000, 0x1000,
+prod_bak,  data, 0x41,    0xFE1000, 0x1000,
+apps,      data, littlefs, 0x1000000, 2M,
+files,     data, littlefs, 0x1200000, 4M,
+mg_queue,  data, 0x4D,    0x1600000, 0x1D0000,

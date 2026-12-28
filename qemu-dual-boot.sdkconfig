@@ -1,0 +1,9 @@
+# 只給晶片模擬器（QEMU）用的設定，不要裝到板子上。
+# 照官方 devices/sdkconfig.muse-wxm-wg1200-qemu 的做法：程式一樣，只換掉模擬器不會的兩件事。
+# 1. 讀儲存晶片改用雙線模式（模擬器的四線快速讀取會錯開 2 個位元組，程式會誤以為自己沒簽章而中止）
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=n
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+# 2. 程式留在儲存晶片上執行，不搬到外加記憶體
+CONFIG_SPIRAM_FETCH_INSTRUCTIONS=n
+CONFIG_SPIRAM_RODATA=n
+CONFIG_SPIRAM_XIP_FROM_PSRAM=n

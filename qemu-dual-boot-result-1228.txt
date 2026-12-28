@@ -1,0 +1,141 @@
+
+━━ 第一部分：正式要裝的兩份程式
+  開機程式 muse-gadget-sdk/esp32/build-muse-waveshare-s3-175c-charm/bootloader/bootloader.bin
+  第一格 muse-gadget-sdk/esp32/build-muse-waveshare-s3-175c-charm/muse-gadget.bin（7,278,592 bytes）
+  第二格 openai-live-work/build-175c/live_waveshare_round.signed.bin（6,352,896 bytes）
+
+== A 全新板子（紀錄是空的）→ Muse
+   開機紀錄：空 ｜ 空
+     [開機程式寫紀錄] 第 1 筆 ← 序號 1、有效
+     （補寫後從頭再開一次機）
+     I (17) boot: ESP-IDF v6.0.3 2nd stage bootloader
+     I (676) boot: Loaded app from partition at offset 0x20000
+     I (715) app_init: Project name:     muse-gadget
+     I (715) app_init: ESP-IDF:          v6.0.3
+     E (718) secure_boot_v2: Error reading metadata from running app (err=0x2002)
+     E (718) secure_boot_v2: No signatures were found for the running app
+     E (718) secure_boot: This app is not signed, but check signature on update is enabled in config. It won't be possible to verify any update.
+     abort() was called at PC 0x4200504c on core 0
+     I (2333) boot: ESP-IDF v6.0.3 2nd stage bootloader
+     …（後面是模擬器反覆重開，省略）
+   → 選了 0x20000（預期 0x20000）✓；程式開始執行，停在模擬器讀不對簽章的那個檢查（已知限制）
+
+== B 紀錄指向第二格 → OpenAI
+   開機紀錄：序號 2（第 2 格）有效 ｜ 空
+     I (15) boot: ESP-IDF v6.0.3 2nd stage bootloader
+     I (476) boot: Loaded app from partition at offset 0x7e0000
+   → 選了 0x7e0000（預期 0x7e0000）✓；跑到主程式
+
+== C 第二格的紀錄已作廢 → 回 Muse
+   開機紀錄：序號 2（第 2 格）作廢 ｜ 空
+     I (15) boot: ESP-IDF v6.0.3 2nd stage bootloader
+     I (28) boot: No factory image, trying OTA 0
+     I (588) boot: Loaded app from partition at offset 0x20000
+     I (626) app_init: Project name:     muse-gadget
+     I (626) app_init: ESP-IDF:          v6.0.3
+     E (629) secure_boot_v2: Error reading metadata from running app (err=0x2002)
+     E (629) secure_boot_v2: No signatures were found for the running app
+     E (629) secure_boot: This app is not signed, but check signature on update is enabled in config. It won't be possible to verify any update.
+     abort() was called at PC 0x4200504c on core 0
+     …（後面是模擬器反覆重開，省略）
+   → 選了 0x20000（預期 0x20000）✓；程式開始執行，停在模擬器讀不對簽章的那個檢查（已知限制）
+
+━━ 第二部分：模擬器專用版 Muse ＋ 正式的 OpenAI，整條路實跑
+  開機程式 muse-gadget-sdk/esp32/build-muse-waveshare-s3-175c-charm/bootloader/bootloader.bin
+  第一格 muse-gadget-sdk/esp32/build-muse-waveshare-s3-175c-charm-qemu/muse-gadget.bin（7,213,056 bytes）
+  第二格 openai-live-work/build-175c/live_waveshare_round.signed.bin（6,352,896 bytes）
+
+== 1 Muse 開機，執行「切換到 OpenAI」
+   開機前紀錄：空 ｜ 空
+     [開機程式寫紀錄] 第 1 筆 ← 序號 1、有效
+     （補寫後從頭再開一次機）
+     I (13) boot: ESP-IDF v6.0.3 2nd stage bootloader
+     I (436) boot: Loaded app from partition at offset 0x20000
+     I (466) app_init: Project name:     muse-gadget
+     I (467) app_init: ESP-IDF:          v6.0.3
+     I (477) muse_dual_boot: ota_1: live_waveshare_round 4d7aacd
+     I (1137) secure_boot_v2: Take trusted digest key(s) from running app
+     I (1140) secure_boot_v2: #0 app key digest == #0 trusted key digest
+     I (1142) secure_boot_v2: Verifying with RSA-PSS...
+     I (1178) secure_boot_v2_rsa: Signature verified successfully!
+   開機後紀錄：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）新的
+   → 選了 0x20000（預期 0x20000）✓
+   → Muse 自己跑到主程式 ✓；驗過第二格的簽章、寫下切換紀錄並要求重開機 ✓
+
+== 2 重開機 → 應該進 OpenAI
+   開機前紀錄：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）新的
+     [開機程式寫紀錄] 第 2 筆 ← 序號 2、待確認
+     I (14) boot: ESP-IDF v6.0.3 2nd stage bootloader
+     I (450) boot: Loaded app from partition at offset 0x7e0000
+   開機後紀錄：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）待確認
+   → 選了 0x7e0000（預期 0x7e0000）✓
+   → OpenAI 跑到主程式 ✓；紀錄由開機程式改成「待確認」 ✓
+
+== 3 再重開機 → 應該回 Muse；接著再切一次
+   開機前紀錄：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）待確認
+     [開機程式寫紀錄] 第 2 筆 ← 序號 2、作廢
+     （補寫後從頭再開一次機）
+     I (13) boot: ESP-IDF v6.0.3 2nd stage bootloader
+     I (428) boot: Loaded app from partition at offset 0x20000
+     I (460) app_init: Project name:     muse-gadget
+     I (460) app_init: ESP-IDF:          v6.0.3
+     I (475) muse_dual_boot: ota_1: live_waveshare_round 4d7aacd
+     I (955) secure_boot_v2: Take trusted digest key(s) from running app
+     I (959) secure_boot_v2: #0 app key digest == #0 trusted key digest
+     I (959) secure_boot_v2: Verifying with RSA-PSS...
+     I (991) secure_boot_v2_rsa: Signature verified successfully!
+   開機後紀錄：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）新的
+   → 選了 0x20000（預期 0x20000）✓
+   → Muse 自己跑到主程式 ✓；驗過第二格的簽章、寫下切換紀錄並要求重開機 ✓
+   → 開機程式先把上一筆改成「作廢」才回 Muse ✓
+
+== 4 重開機 → 應該進 OpenAI
+   開機前紀錄：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）新的
+     [開機程式寫紀錄] 第 2 筆 ← 序號 2、待確認
+     I (14) boot: ESP-IDF v6.0.3 2nd stage bootloader
+     I (420) boot: Loaded app from partition at offset 0x7e0000
+   開機後紀錄：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）待確認
+   → 選了 0x7e0000（預期 0x7e0000）✓
+   → OpenAI 跑到主程式 ✓；紀錄由開機程式改成「待確認」 ✓
+
+== 5 再重開機 → 應該回 Muse
+   開機前紀錄：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）待確認
+     [開機程式寫紀錄] 第 2 筆 ← 序號 2、作廢
+     （補寫後從頭再開一次機）
+     I (13) boot: ESP-IDF v6.0.3 2nd stage bootloader
+     I (446) boot: Loaded app from partition at offset 0x20000
+     I (475) app_init: Project name:     muse-gadget
+     I (475) app_init: ESP-IDF:          v6.0.3
+   開機後紀錄：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）作廢
+   → 選了 0x20000（預期 0x20000）✓
+   → 回到 Muse 並跑到主程式 ✓；紀錄變成「作廢」 ✓
+
+  開機程式 muse-gadget-sdk/esp32/build-muse-waveshare-s3-175c-charm/bootloader/bootloader.bin
+  第一格 muse-gadget-sdk/esp32/build-muse-waveshare-s3-175c-charm-qemu/muse-gadget.bin（7,213,056 bytes）
+  第二格 openai-live-work/build-175c/live_waveshare_round.bin（6,344,992 bytes）
+
+== 6 對照組：第二格沒簽章 → Muse 應該拒絕切換
+   開機前紀錄：空 ｜ 空
+     [開機程式寫紀錄] 第 1 筆 ← 序號 1、有效
+     （補寫後從頭再開一次機）
+     I (14) boot: ESP-IDF v6.0.3 2nd stage bootloader
+     I (433) boot: Loaded app from partition at offset 0x20000
+     I (462) app_init: Project name:     muse-gadget
+     I (462) app_init: ESP-IDF:          v6.0.3
+     I (477) muse_dual_boot: ota_1: live_waveshare_round 4d7aacd
+     I (943) secure_boot_v2: Take trusted digest key(s) from running app
+     W (1259) muse_dual_boot: ota_1 not started: ESP_ERR_OTA_VALIDATE_FAILED
+   開機後紀錄：序號 1（第 1 格）有效 ｜ 空
+   → 選了 0x20000（預期 0x20000）✓
+   → Muse 拒絕 ✓；沒有寫下指向第二格的紀錄 ✓
+
+━━ 結果
+  ✓ A 全新板子（紀錄是空的）→ Muse：程式開始執行，停在模擬器讀不對簽章的那個檢查（已知限制）
+  ✓ B 紀錄指向第二格 → OpenAI：跑到主程式
+  ✓ C 第二格的紀錄已作廢 → 回 Muse：程式開始執行，停在模擬器讀不對簽章的那個檢查（已知限制）
+  ✓ 1 Muse 驗簽章、寫切換紀錄：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）新的
+  ✓ 2 進 OpenAI：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）待確認
+  ✓ 3 自動回 Muse、再切一次：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）新的
+  ✓ 4 進 OpenAI：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）待確認
+  ✓ 5 又回 Muse：序號 1（第 1 格）有效 ｜ 序號 2（第 2 格）作廢
+  ✓ 6 沒簽章的被拒絕：序號 1（第 1 格）有效 ｜ 空

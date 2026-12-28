@@ -1,0 +1,58 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# A pocket companion in Traditional Chinese, for a board with the full UI,
+# a speaker and PSRAM (run on the Waveshare 1.75C), loaded last:
+#   MUSE_CHARM=1 tools/muse/board.sh build|flash s3
+# board.sh loads devices/sdkconfig.muse-realtime-voice (Muse speaks in a
+# call), devices/sdkconfig.muse-avatar-sync (the paired Muse's own avatar on
+# the home) and devices/sdkconfig.muse-apps (app.run) before it.
+# The screen's own text, with Noto Sans TC for its hanzi and for captions.
+CONFIG_MUSE_UI_LANG_ZH_TW=y
+CONFIG_MUSE_CJK_FONT=y
+CONFIG_MUSE_CJK_FONT_NOTO_TC=y
+# Muse as large as the round panel holds, bigger reply letters, quiet colours.
+CONFIG_MUSE_CHARM_LOOK=y
+
+# Replies in a 32 px font of their own (1.4 MB), not the 16 px caption font
+# doubled: with the larger app slots below.
+CONFIG_MUSE_CHARM_REPLY_FONT_32=y
+
+# Big5's less frequently used hanzi too (1.2 MB at the two sizes): without
+# them a reply's "miaow" or "what" is a box.
+CONFIG_MUSE_ZHTW_MORE_HANZI=y
+
+# Room to grow: app slots of 7.75 MB, not 4 MB, on this board's 32 MB of
+# flash (partitions_muse_32mb.csv; both slots below 16 MB, data past it). A
+# board on the 4 MB table takes this one only by a flash over USB.
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_muse_32mb.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions_muse_32mb.csv"
+
+# A panic away from a cable leaves its cause: the crash dump goes to the
+# table's coredump partition (ELF, checked at boot), read back over USB with
+# esp-coredump (info_corefile --parttable-off 0x10000). An owner change erases
+# it.
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+
+# Two systems: Muse here, and in the other app slot a voice app of another
+# service (flashed by hand), started from Settings. Updates are written to
+# that slot, so there are none; they would also replace this build with the
+# stock one.
+CONFIG_HOMEHUB_OTA_ENABLED=n
+CONFIG_MUSE_DUAL_BOOT=y
+
+# My Muse moves: the phone avatar's idle and working clips, from a pack
+# installed over USB (tools/muse/avatar_clips.py; docs/avatar-sources.md).
+# Without a pack, or after the avatar changes, the synced still shows.
+CONFIG_MUSE_AVATAR_ANIMATIONS=y

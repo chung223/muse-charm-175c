@@ -1,0 +1,10 @@
+# 編好的韌體與工作資料夾（可能含金鑰或個人素材）
+openai-live-work/
+avatar-clips/
+baseline-1227/
+charm-4mb-1227/
+*.bin
+build-*/
+obj/
+out/
+.DS_Store
