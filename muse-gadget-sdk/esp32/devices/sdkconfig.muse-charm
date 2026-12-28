@@ -71,3 +71,13 @@ CONFIG_SPIRAM_RODATA=n
 CONFIG_MUSE_TTS_OPENAI=y
 CONFIG_MUSE_TTS_OPENAI_VOICE="ash"
 CONFIG_MUSE_TTS_OPENAI_INSTRUCTIONS="用台灣人平常聊天的口音和語氣說話，輕鬆、隨興、帶一點笑意，像朋友在閒聊。不要播音員腔，不要捲舌音和兒化音，語速自然偏快一點。"
+
+# 點一下開始錄、再點一下送出（不用一直按著）。這個選項跟即時通話不能同時開；
+# 即時通話在目前的帳號上會回 404，所以關掉換成這個。
+CONFIG_MUSE_REALTIME_VOICE=n
+CONFIG_MUSE_VOICE_NOTE_TOGGLE=y
+# 設定 > 螢幕 > 方向：直立、90°、180°、270° 或自動跟著拿法轉。
+CONFIG_MUSE_SCREEN_ROTATION=y
+
+# 航班雷達小程式的資料來源（裝置「flights」，muse_flights.c）。
+CONFIG_MUSE_FLIGHTS=y

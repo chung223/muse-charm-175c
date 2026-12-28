@@ -39,7 +39,7 @@ static const char *TAG = "muse_tts_openai";
 #define KEY_MAX 256
 #define TEXT_MAX 4000                 /* the API takes 4096 characters */
 #define BODY_MAX (TEXT_MAX * 6 + 1024) /* every byte as \u00XX, and the rest of the JSON */
-#define MP3_MAX (512 * 1024)          /* 128 kbps: half a minute ahead of the speaker */
+#define MP3_MAX (256 * 1024)          /* 128 kbps: half a minute ahead of the speaker */
 #define CHUNK 2048
 #define STACK 8192
 
@@ -128,51 +128,126 @@ static bool append(uint32_t gen, const uint8_t *data, size_t len)
     return true;
 }
 
-static void speak(uint32_t gen)
-{
-    static uint8_t chunk[CHUNK];
-    char auth[KEY_MAX + 16];
-    int64_t t0 = esp_timer_get_time();
-    size_t body_len = strlen(s_body), total = 0;
-    xSemaphoreTake(s_lock, portMAX_DELAY);
-    snprintf(auth, sizeof(auth), "Bearer %s", s_key);
-    xSemaphoreGive(s_lock);
+#define SPEECH_URL "https://api.openai.com/v1/audio/speech"
+#define WARM_URL "https://api.openai.com/v1/models/" CONFIG_MUSE_TTS_OPENAI_MODEL
+#define WARM_US (45 * 1000000LL)   /* a connection made at the press is used for a reply this soon after */
 
+/* The task's connection: made at the press (warm), so the reply's request
+ * doesn't wait for a TLS handshake, and closed after each reply. */
+static esp_http_client_handle_t s_http;
+static int64_t s_warm_us;
+static volatile bool s_want_warm;
+
+static esp_http_client_handle_t client_new(const char *url, esp_http_client_method_t method)
+{
+    char auth[KEY_MAX + 16];
     esp_http_client_config_t cfg = {
-        .url = "https://api.openai.com/v1/audio/speech",
-        .method = HTTP_METHOD_POST,
+        .url = url,
+        .method = method,
         .timeout_ms = 20000,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .buffer_size = 2048,
         .buffer_size_tx = 1024,
+        .keep_alive_enable = true,
     };
     esp_http_client_handle_t http = esp_http_client_init(&cfg);
-    if (!http) {
-        finish(gen, MUSE_TTS_FAILED);
+    if (http) {
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        snprintf(auth, sizeof(auth), "Bearer %s", s_key);
+        xSemaphoreGive(s_lock);
+        esp_http_client_set_header(http, "Authorization", auth);
+        memset(auth, 0, sizeof(auth));
+    }
+    return http;
+}
+
+static void client_drop(void)
+{
+    if (s_http) {
+        esp_http_client_close(s_http);
+        esp_http_client_cleanup(s_http);
+        s_http = NULL;
+    }
+}
+
+/* Connects ahead of the reply: a small request, whose connection is kept. */
+static void warm(void)
+{
+    int64_t t0 = esp_timer_get_time();
+    if (s_http && t0 - s_warm_us < WARM_US / 2) {
         return;
     }
-    esp_http_client_set_header(http, "Authorization", auth);
-    esp_http_client_set_header(http, "Content-Type", "application/json");
-    muse_tts_state_t end = MUSE_TTS_FAILED;
-    esp_err_t err = esp_http_client_open(http, (int)body_len);
+    client_drop();
+    s_http = client_new(WARM_URL, HTTP_METHOD_GET);
+    if (!s_http) {
+        return;
+    }
+    esp_err_t err = esp_http_client_perform(s_http);
+    int status = err == ESP_OK ? esp_http_client_get_status_code(s_http) : 0;
+    if (err != ESP_OK || status != 200 || !esp_http_client_is_persistent_connection(s_http)) {
+        ESP_LOGW(TAG, "no connection ahead of the reply (%s, HTTP %d)", esp_err_to_name(err), status);
+        client_drop();
+        return;
+    }
+    s_warm_us = esp_timer_get_time();
+    ESP_LOGI(TAG, "connected ahead of the reply in %d ms", (int)((s_warm_us - t0) / 1000));
+}
+
+/* Sends the request and reads the answer's head. On the kept connection a
+ * failure may only mean the server closed it: the caller tries once more on a
+ * new one. */
+static bool request(size_t body_len)
+{
+    esp_http_client_set_header(s_http, "Content-Type", "application/json");
+    esp_err_t err = esp_http_client_open(s_http, (int)body_len);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "can't reach the speech service: %s", esp_err_to_name(err));
-    } else if (esp_http_client_write(http, s_body, (int)body_len) != (int)body_len) {
+        return false;
+    }
+    if (esp_http_client_write(s_http, s_body, (int)body_len) != (int)body_len) {
         ESP_LOGW(TAG, "request not sent");
-    } else if (esp_http_client_fetch_headers(http) < 0 && !esp_http_client_is_chunked_response(http)) {
+        return false;
+    }
+    if (esp_http_client_fetch_headers(s_http) < 0) {
         ESP_LOGW(TAG, "no answer");
-    } else if (esp_http_client_get_status_code(http) != 200) {
-        int n = esp_http_client_read(http, (char *)chunk, 200);
-        ESP_LOGW(TAG, "HTTP %d: %.*s", esp_http_client_get_status_code(http), n > 0 ? n : 0, (const char *)chunk);
+        return false;
+    }
+    return true;
+}
+
+static void speak(uint32_t gen)
+{
+    static uint8_t chunk[CHUNK];
+    int64_t t0 = esp_timer_get_time();
+    size_t body_len = strlen(s_body), total = 0;
+    muse_tts_state_t end = MUSE_TTS_FAILED;
+    bool kept = s_http && t0 - s_warm_us < WARM_US;
+    bool ok = false;
+    if (kept) {
+        esp_http_client_set_url(s_http, SPEECH_URL);
+        esp_http_client_set_method(s_http, HTTP_METHOD_POST);
+        ok = request(body_len);
+    }
+    if (!ok) {
+        client_drop();
+        kept = false;
+        s_http = client_new(SPEECH_URL, HTTP_METHOD_POST);
+        ok = s_http && request(body_len);
+    }
+    if (!ok) {
+        /* said by request() */
+    } else if (esp_http_client_get_status_code(s_http) != 200) {
+        int n = esp_http_client_read(s_http, (char *)chunk, 200);
+        ESP_LOGW(TAG, "HTTP %d: %.*s", esp_http_client_get_status_code(s_http), n > 0 ? n : 0, (const char *)chunk);
     } else {
         for (;;) {
-            int n = esp_http_client_read(http, (char *)chunk, sizeof(chunk));
+            int n = esp_http_client_read(s_http, (char *)chunk, sizeof(chunk));
             if (n < 0) {
                 ESP_LOGW(TAG, "read failed after %u bytes", (unsigned)total);
                 break;
             }
             if (n == 0) {
-                if (esp_http_client_is_complete_data_received(http)) {
+                if (esp_http_client_is_complete_data_received(s_http)) {
                     end = MUSE_TTS_DONE;
                 } else {
                     ESP_LOGW(TAG, "stream ended early after %u bytes", (unsigned)total);
@@ -180,7 +255,8 @@ static void speak(uint32_t gen)
                 break;
             }
             if (!total) {
-                ESP_LOGI(TAG, "first audio after %d ms", (int)((esp_timer_get_time() - t0) / 1000));
+                ESP_LOGI(TAG, "first audio after %d ms (%s connection)", (int)((esp_timer_get_time() - t0) / 1000),
+                         kept ? "kept" : "new");
             }
             total += (size_t)n;
             if (!append(gen, chunk, (size_t)n)) {
@@ -189,9 +265,7 @@ static void speak(uint32_t gen)
             }
         }
     }
-    esp_http_client_close(http);
-    esp_http_client_cleanup(http);
-    memset(auth, 0, sizeof(auth));
+    client_drop();
     if (end != MUSE_TTS_IDLE) {
         finish(gen, end);
         ESP_LOGI(TAG, "%s: %u bytes of MP3 in %d ms", end == MUSE_TTS_DONE ? "spoken" : "failed", (unsigned)total,
@@ -220,6 +294,12 @@ static void tts_task(void *arg)
             snprintf(s_body + n, BODY_MAX - n, "\"}");
         }
         xSemaphoreGive(s_lock);
+        if (s_want_warm) {
+            s_want_warm = false;
+            if (!go) {
+                warm();
+            }
+        }
         if (go && current(gen)) {
             speak(gen);
         }
@@ -326,6 +406,14 @@ void muse_tts_openai_init(void)
     muse_tts_set_provider(&s_provider);
     ESP_LOGI(TAG, "replies spoken by %s (%s)%s", CONFIG_MUSE_TTS_OPENAI_MODEL, CONFIG_MUSE_TTS_OPENAI_VOICE,
              s_key[0] ? "" : ": no key yet (>tts.key=...)");
+}
+
+void muse_tts_openai_warm(void)
+{
+    if (s_task && s_key[0]) {
+        s_want_warm = true;
+        xTaskNotifyGive(s_task);
+    }
 }
 
 bool muse_tts_openai_console(const char *line)

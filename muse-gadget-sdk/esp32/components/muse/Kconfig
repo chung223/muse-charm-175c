@@ -72,6 +72,16 @@ menu "Muse"
             next reset is Muse again (muse_dual_boot.h). Firmware
             updates are written to that slot, so the build has none.
 
+    config MUSE_FLIGHTS
+        bool "Aircraft nearby, as a device for apps"
+        depends on MUSE_ENABLED && SPIRAM && CAPABILITIES_REGISTRY
+        default n
+        help
+            Registers the device "flights" (muse_flights.h): while an app
+            reads it, the gadget asks adsb.lol for the aircraft near a
+            place set over the console (>flights.at=lat,lon,km), every few
+            seconds. Apps can't reach the internet themselves.
+
     config MUSE_TTS_OPENAI
         bool "Speak replies with OpenAI's text-to-speech"
         depends on MUSE_ENABLED && SPIRAM

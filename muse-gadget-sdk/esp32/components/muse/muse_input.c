@@ -28,6 +28,9 @@
 #if CONFIG_MUSE_TTS_OPENAI
 #include "muse_tts_openai.h"
 #endif
+#if CONFIG_MUSE_FLIGHTS
+#include "muse_flights.h"
+#endif
 #if !CONFIG_MUSE_UI_FREEINK
 #include "muse_touch.h"
 #include "muse_call_controls.h"
@@ -2869,6 +2872,11 @@ static bool console_command(char *line, bool whole)
     }
 #if CONFIG_MUSE_TTS_OPENAI
     if (whole && muse_tts_openai_console(line)) {   /* tts.key=..., tts */
+        return true;
+    }
+#endif
+#if CONFIG_MUSE_FLIGHTS
+    if (whole && muse_flights_console(line)) {   /* flights.at=..., flights */
         return true;
     }
 #endif

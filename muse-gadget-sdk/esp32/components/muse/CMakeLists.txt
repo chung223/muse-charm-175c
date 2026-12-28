@@ -162,6 +162,9 @@ if(CONFIG_MUSE_ENABLED)
     if(CONFIG_MUSE_TTS_OPENAI)
         list(APPEND srcs "muse_tts_openai.c")   # replies spoken by OpenAI's speech API
     endif()
+    if(CONFIG_MUSE_FLIGHTS)
+        list(APPEND srcs "muse_flights.c")   # aircraft nearby, a device for apps
+    endif()
     if(CONFIG_MUSE_DUAL_BOOT)
         list(APPEND srcs "muse_dual_boot.c")   # Settings' "Switch to OpenAI"
     endif()

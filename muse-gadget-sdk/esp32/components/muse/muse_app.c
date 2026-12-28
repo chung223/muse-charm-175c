@@ -44,6 +44,9 @@
 #if CONFIG_MUSE_TTS_OPENAI
 #include "muse_tts_openai.h"
 #endif
+#if CONFIG_MUSE_FLIGHTS
+#include "muse_flights.h"
+#endif
 #include "muse_ui.h"
 #include "muse_voice.h"
 #include "muse_wifi.h"
@@ -197,6 +200,9 @@ void muse_app_run(const muse_board_t *board)
     muse_f2_boot();   /* the F2 flash check, when armed (muse_f2.h) */
 #if CONFIG_MUSE_TTS_OPENAI
     muse_tts_openai_init();   /* before the session starts (muse_tts.h) */
+#endif
+#if CONFIG_MUSE_FLIGHTS
+    muse_flights_init();   /* the device "flights", for apps */
 #endif
     muse_chat_start();
     /* Home Link owns the radios; these just hand it the saved settings. */

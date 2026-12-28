@@ -88,6 +88,9 @@ extern "C" {
 #include "muse_chat_priv.h"
 #include "muse_options.h"
 #include "muse_tts.h"
+#if CONFIG_MUSE_TTS_OPENAI
+#include "muse_tts_openai.h"
+#endif
 #include "sdkconfig.h"
 #if CONFIG_MUSE_DICTATION_FIELD
 #include "muse_link.h"
@@ -5068,6 +5071,9 @@ extern "C" void muse_chat_turn_begin(void)
 {
 #if CONFIG_MUSE_RESEND_NOTES
     s_last_fail = MUSE_CHAT_FAIL_NONE;
+#endif
+#if CONFIG_MUSE_TTS_OPENAI
+    muse_tts_openai_warm();   /* its connection is made while the note is spoken */
 #endif
     s_turn_guard = nullptr;   /* each note's own: a saved one's resend has none */
     uint32_t gen = ++s_gen;

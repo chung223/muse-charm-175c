@@ -17,6 +17,10 @@
 
 #include <stdbool.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /*
  * Replies spoken by OpenAI's text-to-speech (CONFIG_MUSE_TTS_OPENAI): a
  * muse_tts.h provider. Muse still answers in text; each reply message goes to
@@ -37,5 +41,13 @@
 /* Registers the provider. Call once, before the Muse session starts. */
 void muse_tts_openai_init(void);
 
+/* A reply may be coming (the talk key went down): connects to the service
+ * now, on the provider's task, so the reply's speech starts sooner. */
+void muse_tts_openai_warm(void);
+
 /* The console words above. True if `line` was one of them. */
 bool muse_tts_openai_console(const char *line);
+
+#ifdef __cplusplus
+}
+#endif

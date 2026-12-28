@@ -33,8 +33,12 @@
 - 設定頁最下面多一列「切換到 OpenAI」（點兩次才會切）。
 - 人物會動：開了官方的實驗功能 `CONFIG_MUSE_AVATAR_ANIMATIONS`。
 - 關掉自動更新：更新會把第二套系統蓋掉。
-- 回答會出聲（`CONFIG_MUSE_TTS_OPENAI`）：Muse 給裝置的回覆只有文字，官方韌體在「講話中」播的是靜音。這裡接上官方留的 `muse_tts.h` 接口，把每則回覆送到 OpenAI 的語音合成（`/v1/audio/speech`），MP3 交給原本的解碼與播放流程，字幕跟著聲音走。聲音、語氣在 `devices/sdkconfig.muse-charm` 改。實測放開按鍵到出聲約 5 秒。
+- 回答會出聲（`CONFIG_MUSE_TTS_OPENAI`）：Muse 給裝置的回覆只有文字，官方韌體在「講話中」播的是靜音。這裡接上官方留的 `muse_tts.h` 接口，把每則回覆送到 OpenAI 的語音合成（`/v1/audio/speech`），MP3 交給原本的解碼與播放流程，字幕跟著聲音走。聲音、語氣在 `devices/sdkconfig.muse-charm` 改。實測放開按鍵到出聲約 5 秒。按下講話鍵時會先跟 OpenAI 建好連線，回覆一到就直接送出（這一步省了多少還沒量）。
 - 只把程式搬進 PSRAM：官方設定會把整份韌體（這裡是 7.3 MB）搬進 8 MB 的 PSRAM，實機上只剩 35 KB，通話功能配不到記憶體。改成只搬程式（2.2 MB），字型等唯讀資料留在 flash，剩 3 MB 以上。
+- 點一下開始錄、再點一下送出（`CONFIG_MUSE_VOICE_NOTE_TOGGLE`）：不用一直按著。這個官方選項跟即時通話不能同時開，所以把即時通話關了（反正帳號上是 404）。單次最長 15 秒。
+- 螢幕方向（`CONFIG_MUSE_SCREEN_ROTATION`）：設定 > 顯示 > 方向，直立、90°、180°、270° 或自動。
+- 航班雷達小程式（`CONFIG_MUSE_FLIGHTS` 加上 `apps/flights/`）：官方的小程式不能自己上網，所以韌體多一個給小程式讀的裝置 `flights`，有小程式在讀時每 8 秒向 [adsb.lol](https://adsb.lol)（免費、不用金鑰）問一次指定位置附近的飛機；小程式把它畫成雷達，點一下換下一架，往下滑離開。位置用 USB 序列埠設定：`>flights.at=緯度,經度,公里`。板子上要先在設定打開「執行小程式」。
+- 小程式要 PSRAM 剩 2 MB 才開得起來，所以語音的緩衝從 512 KB 縮成 256 KB。
 
 **OpenAI 這一套（第二格）**
 
@@ -54,6 +58,11 @@ Muse 把開機紀錄寫成「下次開第二格、只開一次」。第二套系
 - 螢幕、觸控、麥克風、喇叭、Wi-Fi、用 Muse App 配對。
 - 按住講話：錄音、Muse 的文字回覆、繁中字幕、OpenAI 語音唸出回覆。
 - 「我的 Muse」人物與動畫包（官方 `tools/muse/avatar_clips.py` 的 export → convert → install）。
+- 航班雷達：裝進板子、抓到 13 架、畫面正常。
+
+裝進板子、開機沒有錯誤，但還沒實際試用：
+
+- 點一下錄再點一下送、螢幕方向、按下講話鍵先連線的加速。
 
 只在電腦上驗過：
 
@@ -68,7 +77,7 @@ Muse 把開機紀錄寫成「下次開第二格、只開一次」。第二套系
 
 已知不是這個專案能解的：
 
-- Muse 的即時通話（點一下講話鍵）在我的帳號回 HTTP 404，是帳號端沒開放（上游 issue #310）。
+- Muse 的即時通話在我的帳號回 HTTP 404，是帳號端沒開放（上游 issue #310），這一版已經把它關掉。要開回來，把 `devices/sdkconfig.muse-charm` 最後那兩行拿掉。
 - 沒放 OpenAI 金鑰時，回覆只有字幕、沒有聲音，這是官方韌體原本的行為（上游 issue #243）。
 
 ## 晶片模擬器（QEMU）驗切換
@@ -126,6 +135,7 @@ A、C 的 Muse 原檔只跑到「開始執行」，原因是下面第一個限�
 - `muse-gadget-sdk/esp32/components/muse/Kconfig`
 - `muse-gadget-sdk/esp32/components/muse/muse_app.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_call.c`
+- `muse-gadget-sdk/esp32/components/muse/muse_chat_session.cpp`
 - `muse-gadget-sdk/esp32/components/muse/muse_home.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_icons.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_icons.h`
@@ -159,6 +169,9 @@ A、C 的 Muse 原檔只跑到「開始執行」，原因是下面第一個限�
 - `muse-gadget-sdk/esp32/components/muse/muse_look.h`
 - `muse-gadget-sdk/esp32/components/muse/muse_look_avatar.cmake`
 - `muse-gadget-sdk/esp32/components/muse/muse_look_lvgl.h`
+- `apps/flights/`（航班雷達小程式的原始碼與編好的 `app.wasm`）
+- `muse-gadget-sdk/esp32/components/muse/muse_flights.c`
+- `muse-gadget-sdk/esp32/components/muse/muse_flights.h`
 - `muse-gadget-sdk/esp32/components/muse/muse_tts_openai.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_tts_openai.h`
 - `muse-gadget-sdk/esp32/devices/sdkconfig.muse-charm`
