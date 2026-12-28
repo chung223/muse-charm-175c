@@ -56,14 +56,20 @@ static inline void muse_rotate_piece(uint16_t *dst, const uint16_t *src,
 }
 
 /* QMI8658 reports acceleration towards the upper edge at rest. Reject
- * near-flat, diagonal and non-gravity samples. */
+ * near-flat, diagonal and non-gravity samples. MUSE_TILT_MG is how much of
+ * gravity must lie along an edge: 550 is about 33 degrees off flat. */
+#ifdef CONFIG_MUSE_ROTATION_TILT_MG
+#define MUSE_TILT_MG CONFIG_MUSE_ROTATION_TILT_MG
+#else
+#define MUSE_TILT_MG 550
+#endif
 static inline int muse_up_edge(int x, int y, int z)
 {
     int64_t g2 = (int64_t)x*x + (int64_t)y*y + (int64_t)z*z;
     if (g2 < 800*800 || g2 > 1200*1200) return -1;
     int ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
-    if (ax >= 550 && ax > ay + 180) return x > 0 ? 1 : 3;
-    if (ay >= 550 && ay > ax + 180) return y > 0 ? 0 : 2;
+    if (ax >= MUSE_TILT_MG && ax > ay + MUSE_TILT_MG / 3) return x > 0 ? 1 : 3;
+    if (ay >= MUSE_TILT_MG && ay > ax + MUSE_TILT_MG / 3) return y > 0 ? 0 : 2;
     return -1;
 }
 

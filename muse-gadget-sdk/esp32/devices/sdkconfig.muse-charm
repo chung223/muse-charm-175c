@@ -81,3 +81,4 @@ CONFIG_MUSE_SCREEN_ROTATION=y
 
 # 航班雷達小程式的資料來源（裝置「flights」，muse_flights.c）。
 CONFIG_MUSE_FLIGHTS=y
+CONFIG_MUSE_ROTATION_TILT_MG=260

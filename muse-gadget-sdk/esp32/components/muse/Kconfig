@@ -491,6 +491,16 @@ menu "Muse"
             Auto samples the accelerometer while awake. Lift to wake and
             face-down quiet stay independent. Off by default.
 
+    config MUSE_ROTATION_TILT_MG
+        int "Tilt needed before Auto turns the picture (milli-g)"
+        depends on MUSE_SCREEN_ROTATION
+        range 150 800
+        default 550
+        help
+            How much of gravity must lie along one edge before Auto picks
+            that edge as up. 550 is about 33 degrees off flat; 260 is about
+            15 degrees, for a device read lying in a palm.
+
     config MUSE_MOTION_GESTURES
         bool "Lift to wake and face-down quiet (1.75C or S3-18)"
         depends on MUSE_BOARD_WAVESHARE_S3_175C || MUSE_BOARD_WAVESHARE_S3_18
