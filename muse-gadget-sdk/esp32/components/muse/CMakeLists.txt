@@ -159,6 +159,9 @@ if(CONFIG_MUSE_ENABLED)
         # Noto Sans TC's hanzi for the Traditional Chinese tables, beside Montserrat 20
         list(APPEND srcs "fonts/muse_font_zhtw_20.c")
     endif()
+    if(CONFIG_MUSE_TTS_OPENAI)
+        list(APPEND srcs "muse_tts_openai.c")   # replies spoken by OpenAI's speech API
+    endif()
     if(CONFIG_MUSE_DUAL_BOOT)
         list(APPEND srcs "muse_dual_boot.c")   # Settings' "Switch to OpenAI"
     endif()

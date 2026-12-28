@@ -56,3 +56,18 @@ CONFIG_MUSE_DUAL_BOOT=y
 # installed over USB (tools/muse/avatar_clips.py; docs/avatar-sources.md).
 # Without a pack, or after the avatar changes, the synced still shows.
 CONFIG_MUSE_AVATAR_ANIMATIONS=y
+
+# Found on the board (2026-12-28): the 7.3 MB app copied whole into the 8 MB
+# of PSRAM left 35 KB, and calls had no memory ("no memory for calls"). Only
+# the code (2.2 MB) is copied now; the fonts and other read-only data
+# (4.5 MB) are read from flash.
+CONFIG_SPIRAM_XIP_FROM_PSRAM=n
+CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y
+CONFIG_SPIRAM_RODATA=n
+
+# Replies are spoken: Muse's text goes to OpenAI's speech API and the MP3 is
+# played (muse_tts_openai.h). The key is sent over USB (>tts.key=...), not
+# built in.
+CONFIG_MUSE_TTS_OPENAI=y
+CONFIG_MUSE_TTS_OPENAI_VOICE="ash"
+CONFIG_MUSE_TTS_OPENAI_INSTRUCTIONS="用台灣人平常聊天的口音和語氣說話，輕鬆、隨興、帶一點笑意，像朋友在閒聊。不要播音員腔，不要捲舌音和兒化音，語速自然偏快一點。"

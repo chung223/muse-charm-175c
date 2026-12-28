@@ -25,6 +25,9 @@
 #include "muse_restart.h"
 #include "muse_wdt.h"
 #include "muse_input.h"
+#if CONFIG_MUSE_TTS_OPENAI
+#include "muse_tts_openai.h"
+#endif
 #if !CONFIG_MUSE_UI_FREEINK
 #include "muse_touch.h"
 #include "muse_call_controls.h"
@@ -2864,6 +2867,11 @@ static bool console_command(char *line, bool whole)
             return true;
         }
     }
+#if CONFIG_MUSE_TTS_OPENAI
+    if (whole && muse_tts_openai_console(line)) {   /* tts.key=..., tts */
+        return true;
+    }
+#endif
     if (whole && s_console_hook && s_console_hook(line)) {
         return true;
     }

@@ -1,10 +1,10 @@
 # muse-charm-175c
 
-把 **Waveshare ESP32-S3-Touch-AMOLED-1.75C**（466×466 圓形 AMOLED 小板子）做成隨身的 Muse 裝置：繁體中文介面、放大的角色與字幕，再加第二套系統（OpenAI 即時語音），在設定頁就能切換。
+把 **Waveshare ESP32-S3-Touch-AMOLED-1.75C**（466×466 圓形 AMOLED 小板子）做成隨身的 Muse 裝置：繁體中文介面、放大的角色與字幕、Muse 的回答用 OpenAI 的語音唸出來，再加第二套系統（OpenAI 即時語音），在設定頁就能切換。
 
 非官方的個人專案，跟 Meta、OpenAI、Waveshare 都沒有關係。
 
-> **目前狀態（2026-12-28）：還沒在實體板子上跑過。** 所有東西都只在電腦上編譯、用畫面模擬器與晶片模擬器（QEMU）驗過。要照著做請自己承擔風險，先看下面「驗過什麼、沒驗過什麼」。
+> **目前狀態（2026-12-28 晚）：已裝到一塊實體板子上。** 開機、螢幕、觸控、Wi-Fi、配對、按住講話、中文字幕、人物動畫、語音回覆都實際用過。「切換到 OpenAI」與第二套系統的通話還沒在實機試。只在一塊板子上試過，要照著做請自己承擔風險，先看下面「驗過什麼、沒驗過什麼」。
 
 ## 這裡有什麼
 
@@ -33,6 +33,8 @@
 - 設定頁最下面多一列「切換到 OpenAI」（點兩次才會切）。
 - 人物會動：開了官方的實驗功能 `CONFIG_MUSE_AVATAR_ANIMATIONS`。
 - 關掉自動更新：更新會把第二套系統蓋掉。
+- 回答會出聲（`CONFIG_MUSE_TTS_OPENAI`）：Muse 給裝置的回覆只有文字，官方韌體在「講話中」播的是靜音。這裡接上官方留的 `muse_tts.h` 接口，把每則回覆送到 OpenAI 的語音合成（`/v1/audio/speech`），MP3 交給原本的解碼與播放流程，字幕跟著聲音走。聲音、語氣在 `devices/sdkconfig.muse-charm` 改。實測放開按鍵到出聲約 5 秒。
+- 只把程式搬進 PSRAM：官方設定會把整份韌體（這裡是 7.3 MB）搬進 8 MB 的 PSRAM，實機上只剩 35 KB，通話功能配不到記憶體。改成只搬程式（2.2 MB），字型等唯讀資料留在 flash，剩 3 MB 以上。
 
 **OpenAI 這一套（第二格）**
 
@@ -46,18 +48,28 @@ Muse 把開機紀錄寫成「下次開第二格、只開一次」。第二套系
 
 ## 驗過什麼、沒驗過什麼
 
-驗過（都在電腦上）：
+在一塊實體板子上用過（2026-12-28）：
+
+- `install-on-board.sh` 的流程：備份原廠韌體、清空、裝兩格、開機。
+- 螢幕、觸控、麥克風、喇叭、Wi-Fi、用 Muse App 配對。
+- 按住講話：錄音、Muse 的文字回覆、繁中字幕、OpenAI 語音唸出回覆。
+- 「我的 Muse」人物與動畫包（官方 `tools/muse/avatar_clips.py` 的 export → convert → install）。
+
+只在電腦上驗過：
 
 - 兩套都編得過：Muse 7,278,592 bytes、OpenAI 6,352,896 bytes（每格上限 8,126,464）。
 - Muse 的畫面用官方模擬器截圖檢查；官方模擬器測試 106 項通過。
 - OpenAI 的畫面用 `openai-view-sim/` 畫出 9 個場景，圓形螢幕外沒有東西被切掉。
 - 切換流程用晶片模擬器實跑，結果見下一節。
 
-沒驗過（要實體板子）：
+還沒在實機試：
 
-- 螢幕、觸控、麥克風、喇叭、Wi-Fi、藍牙配對、通話。
-- 人物放大到 448 像素後動畫順不順。
-- 所有安裝用的腳本。
+- 設定頁的「切換到 OpenAI」、第二套系統的通話、`read-crash.sh`、`update-avatar-motion.sh`。
+
+已知不是這個專案能解的：
+
+- Muse 的即時通話（點一下講話鍵）在我的帳號回 HTTP 404，是帳號端沒開放（上游 issue #310）。
+- 沒放 OpenAI 金鑰時，回覆只有字幕、沒有聲音，這是官方韌體原本的行為（上游 issue #243）。
 
 ## 晶片模擬器（QEMU）驗切換
 
@@ -90,7 +102,7 @@ A、C 的 Muse 原檔只跑到「開始執行」，原因是下面第一個限�
 
 ## 怎麼編
 
-腳本裡的路徑是寫死的（`/Volumes/Dev/muse`、`/Volumes/Dev/tools/...`），換電腦要自己改。
+最上層腳本裡的路徑是寫死的（`/Volumes/Dev/muse`、`/Volumes/Dev/tools/...`），換電腦要自己改。
 
 - Muse：ESP-IDF v6.0.3，在 `muse-gadget-sdk/esp32/` 底下 `MUSE_CHARM=1 tools/muse/board.sh build s3`。
 - OpenAI：ESP-IDF v5.5.6，跑 `build-openai-slot.sh`。
@@ -100,7 +112,8 @@ A、C 的 Muse 原檔只跑到「開始執行」，原因是下面第一個限�
 這個 repo 裡沒有任何真的金鑰，也不要放進來：
 
 - Muse SDK 通行碼用官方網頁送進板子，不寫進韌體。
-- OpenAI 金鑰與 Wi-Fi 密碼放在自己電腦的 `~/.config/openai-live-esp32/`，編譯時才讀；編出來的韌體裡有金鑰，不要公開。
+- 第二套系統（OpenAI 即時語音）的金鑰與 Wi-Fi 密碼放在自己電腦的 `~/.config/openai-live-esp32/`，編譯時才讀；編出來的韌體裡有金鑰，不要公開。
+- 語音回覆用的 OpenAI 金鑰不編進韌體：裝好後從 USB 序列埠送一行 `>tts.key=sk-...`，板子存在 NVS，回 `@tts ok`；`>tts` 可以查有沒有存（只回長度）。NVS 沒有加密，拿到板子的人讀得出來，請用專門給這塊板子、設了用量上限的金鑰。
 - `dev_signing_key.pem` 是上游公開的開發用簽章金鑰，不是機密，也不提供任何保護。
 
 ## 改了哪些檔案
@@ -111,10 +124,12 @@ A、C 的 Muse 原檔只跑到「開始執行」，原因是下面第一個限�
 
 - `muse-gadget-sdk/esp32/components/muse/CMakeLists.txt`
 - `muse-gadget-sdk/esp32/components/muse/Kconfig`
+- `muse-gadget-sdk/esp32/components/muse/muse_app.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_call.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_home.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_icons.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_icons.h`
+- `muse-gadget-sdk/esp32/components/muse/muse_input.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_keypad.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_lang.c`
 - `muse-gadget-sdk/esp32/components/muse/muse_lang.h`
@@ -144,6 +159,8 @@ A、C 的 Muse 原檔只跑到「開始執行」，原因是下面第一個限�
 - `muse-gadget-sdk/esp32/components/muse/muse_look.h`
 - `muse-gadget-sdk/esp32/components/muse/muse_look_avatar.cmake`
 - `muse-gadget-sdk/esp32/components/muse/muse_look_lvgl.h`
+- `muse-gadget-sdk/esp32/components/muse/muse_tts_openai.c`
+- `muse-gadget-sdk/esp32/components/muse/muse_tts_openai.h`
 - `muse-gadget-sdk/esp32/devices/sdkconfig.muse-charm`
 - `muse-gadget-sdk/esp32/partitions_muse_32mb.csv`
 - `muse-gadget-sdk/esp32/tools/muse/gen_zhtw_menu_font.sh`

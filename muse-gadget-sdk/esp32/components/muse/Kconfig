@@ -72,6 +72,32 @@ menu "Muse"
             next reset is Muse again (muse_dual_boot.h). Firmware
             updates are written to that slot, so the build has none.
 
+    config MUSE_TTS_OPENAI
+        bool "Speak replies with OpenAI's text-to-speech"
+        depends on MUSE_ENABLED && SPIRAM
+        default n
+        help
+            Muse answers gadgets in text. With this, each reply is sent
+            to OpenAI's speech API and the MP3 played, captions following
+            (muse_tts_openai.h, a muse_tts.h provider). The API key is
+            sent over the console (>tts.key=...) and kept in NVS, not
+            built in; without one, replies stay silent text.
+
+    config MUSE_TTS_OPENAI_MODEL
+        string "Speech model"
+        depends on MUSE_TTS_OPENAI
+        default "gpt-4o-mini-tts"
+
+    config MUSE_TTS_OPENAI_VOICE
+        string "Voice"
+        depends on MUSE_TTS_OPENAI
+        default "coral"
+
+    config MUSE_TTS_OPENAI_INSTRUCTIONS
+        string "How to speak (empty for none)"
+        depends on MUSE_TTS_OPENAI
+        default ""
+
     config MUSE_AVATAR_SYNC
         bool "Sync the paired Muse avatar (experimental)"
         depends on MUSE_ENABLED && SPIRAM && !MUSE_UI_FREEINK
