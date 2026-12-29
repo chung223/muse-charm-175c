@@ -45,6 +45,11 @@ void muse_tts_openai_init(void);
  * now, on the provider's task, so the reply's speech starts sooner. */
 void muse_tts_openai_warm(void);
 
+/* The reply's text so far, as it arrives. Once its first sentence is whole,
+ * that sentence's speech is asked for at once; the provider's start() then
+ * adopts it when the session speaks the message. One try a turn. */
+void muse_tts_openai_ahead(const char *text);
+
 /* The console words above. True if `line` was one of them. */
 bool muse_tts_openai_console(const char *line);
 

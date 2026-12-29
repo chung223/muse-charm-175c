@@ -2820,6 +2820,11 @@ static void add_reply_text(int i, const char *text)
     msg_t &m = s_turn.msgs[i];
     mark(M_TEXT);
     append_text(m, text);
+#if CONFIG_MUSE_TTS_OPENAI
+    if (s_turn.texts && !m.done && m.tts == TTS_NONE && s_turn.tts_msg < 0) {
+        muse_tts_openai_ahead(s_turn.texts + i * TEXT_MAX);   /* its first sentence is spoken while the rest is written */
+    }
+#endif
     show_reply_start(m);   /* ignored once the speech starts */
 }
 
