@@ -82,3 +82,7 @@ CONFIG_MUSE_SCREEN_ROTATION=y
 # 航班雷達小程式的資料來源（裝置「flights」，muse_flights.c）。
 CONFIG_MUSE_FLIGHTS=y
 CONFIG_MUSE_ROTATION_TILT_MG=260
+# 內部記憶體不夠時人物同步會一直排不到（avatar_sync 要求剩 48 KB）：256 位元組以上的配置改放 PSRAM。
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=256
+# 關掉即時通話後，人物與音訊的靜態緩衝區（約 17 KB）要自己指定放 PSRAM。
+CONFIG_MUSE_STATIC_BUFFERS_IN_PSRAM=y
